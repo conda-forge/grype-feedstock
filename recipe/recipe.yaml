@@ -2,16 +2,21 @@
 schema_version: 1
 
 context:
-  version: "0.122.1"
+  version: "0.124.0"
   go_mod: github.com/anchore/grype
   go_cmd: ./cmd/grype
-  go_bin: ${{ "$PREFIX/bin/grype" if unix else "%LIBRARY_BIN%\\grype.exe" }}
   go_build: go build -v -buildmode=pie -trimpath -modcacherw -ldflags="-X 'main.version=${{ version }}'"
+  # missing
   go_mod_mathutil: modernc.org/mathutil
   go_mod_xz: github.com/xi2/xz
   go_mod_magic: github.com/deitch/magic
   go_mod_attestation: github.com/in-toto/attestation
-  license_ignores: ${{ go_mod }} ${{ go_mod_mathutil }} ${{ go_mod_xz }} ${{ go_mod_magic }} ${{ go_mod_attestation }}
+  # combine all of them to split below
+  license_ignores: ${{ go_mod }}
+    ${{ go_mod_mathutil }}
+    ${{ go_mod_xz }}
+    ${{ go_mod_magic }}
+    ${{ go_mod_attestation }}
 
 package:
   name: grype
@@ -19,8 +24,9 @@ package:
 
 source:
   - url: https://github.com/anchore/grype/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: d801d084d24d19cd916a3cb4aaa1e12b26833f50698cd968c9ff815a0e7839b4
+    sha256: 11e45594f73761fd4442fc9c147fa28845a06bd08c87c647cb33b3036062cbd4
     target_directory: ${{ go_mod }}
+  # missing
   - url: https://gitlab.com/cznic/mathutil/-/raw/b13e5b5643328f15fd2fcedc85f647f0d8f9180f/LICENSE  # v1.5.0
     sha256: bfa9bf72a72ca009fd62a8f84fca3dca67e51d93af96352723646599898b6cf5
     target_directory: library_licenses_manual/${{ go_mod_mathutil }}
@@ -40,7 +46,7 @@ build:
     - ${{ "export" if unix else "set" }} "GOPATH=${{ SRC_DIR }}"
     - cd ${{ go_mod }}
     - go-licenses save ${{ go_cmd }} --save_path "${{ SRC_DIR }}/library_licenses" {% for i in license_ignores | split %}--ignore ${{ i }} {% endfor %}
-    - ${{ go_build }} -o "${{ go_bin }}" ${{ go_cmd }}
+    - ${{ go_build }} -o "${{ "$PREFIX/bin/grype" if unix else "%LIBRARY_BIN%\\grype.exe" }}" ${{ go_cmd }}
 
 requirements:
   build:
@@ -48,8 +54,12 @@ requirements:
     - go-licenses
 
 tests:
+  - package_contents:
+      strict: true
+      bin:
+        - grype
   - script:
-      - grype --version | ${{ "grep" if unix else "findstr" }} "${{ version }}"
+      - grype --version | ${{ "grep " if unix else "findstr /r /c:" }}"${{ version | replace('.', '\\.') }}"
 
 about:
   license: Apache-2.0
@@ -59,6 +69,7 @@ about:
     - library_licenses_manual/
   summary: A vulnerability scanner for container images and filesystems
   homepage: https://github.com/anchore/grype
+  documentation: https://oss.anchore.com/docs/reference/grype/cli
 
 extra:
   recipe-maintainers:
